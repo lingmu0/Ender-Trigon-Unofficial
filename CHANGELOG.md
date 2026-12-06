@@ -1,3 +1,9 @@
+# 1.0.4 | Minecraft 1.21.1 Fabric
+
+- Fixed a fight loop where the dragon could keep firing breath and fail to follow up. With the crystals gone, a clear shot starts a targeted strafe that can lead to a custom attack.
+- Fixed airborne charge-up being interrupted by the vanilla perch damage limit when the dragon has low maximum health.
+- Added optional Savage Ender Dragon compatibility. Trigon uses the landing approach with Savage installed so its crystal, mob spawn, and difficulty mechanics can track a normal landing.
+
 # 1.0.3 | Minecraft 1.21.1 Fabric
 
 - Added the client option `useCustomDragonModel`. Turn it off to render the vanilla adult Ender Dragon.

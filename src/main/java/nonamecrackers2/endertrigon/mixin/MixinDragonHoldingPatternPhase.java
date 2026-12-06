@@ -17,14 +17,16 @@
 
 package nonamecrackers2.endertrigon.mixin;
 
+import net.fabricmc.loader.api.FabricLoader;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.phases.AbstractDragonPhaseInstance;
@@ -52,13 +54,24 @@ public abstract class MixinDragonHoldingPatternPhase extends AbstractDragonPhase
 	)
 	public void doServerTickTail(CallbackInfo ci)
 	{
-		int i = this.dragon.getDragonFight() == null ? 0 : this.dragon.getDragonFight().getCrystalsAlive();
-		if (this.dragon.tickCount % 20 == 0 && this.dragon.getRandom().nextInt(i + 3) == 0)
+		if (this.dragon.getPhaseManager().getCurrentPhase() != this)
+			return;
+
+		int crystals = this.dragon.getDragonFight() == null ? 0 : this.dragon.getDragonFight().getCrystalsAlive();
+		if (this.dragon.tickCount % 20 == 0 && this.dragon.getRandom().nextInt(crystals + 3) == 0)
 		{
-			BlockPos pos = this.dragon.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, EndPodiumFeature.getLocation(BlockPos.ZERO));
+			BlockPos pos = this.dragon.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, EndPodiumFeature.getLocation(this.dragon.getFightOrigin()));
 			Player player = this.dragon.level().getNearestPlayer(getTargeting(), this.dragon, (double)pos.getX(), (double)pos.getY(), (double)pos.getZ());
 			if (player != null && this.dragon.hasLineOfSight(player))
 			{
+				if (crystals == 0)
+				{
+					var phases = this.dragon.getPhaseManager();
+					phases.setPhase(EnderDragonPhase.STRAFE_PLAYER);
+					phases.getPhase(EnderDragonPhase.STRAFE_PLAYER).setTarget(player);
+					return;
+				}
+
 				Vec3 view = this.dragon.getViewVector(1.0F);
 				double x = this.dragon.head.getX() - view.x;
 				double y = this.dragon.head.getY(0.5D) + 0.5D;
@@ -71,27 +84,24 @@ public abstract class MixinDragonHoldingPatternPhase extends AbstractDragonPhase
 				DragonFireball fireball = new DragonFireball(this.dragon.level(), this.dragon, new Vec3(xDelta, yDelta, zDelta));
 				fireball.moveTo(x, y, z, 0.0F, 0.0F);
 				this.dragon.level().addFreshEntity(fireball);
-				this.findNewTarget();
 			}
 		}
 	}
 	
-	@Shadow
-	public abstract void findNewTarget();
+	@Redirect(
+		method = "findNewTarget",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/util/RandomSource;nextInt(I)I", ordinal = 0)
+	)
+	private int endertrigon$usePerchCounter(RandomSource random, int bound)
+	{
+		// The attack counter handles perching. Keep vanilla strafe selection and navigation running.
+		return 1;
+	}
 
 	@Inject(
 		method = "findNewTarget",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/boss/enderdragon/phases/EnderDragonPhaseManager;setPhase(Lnet/minecraft/world/entity/boss/enderdragon/phases/EnderDragonPhase;)V"),
+		at = @At("HEAD"),
 		cancellable = true
-	)
-	public void findNewTargetInvoke(CallbackInfo ci)
-	{
-		ci.cancel();
-	}
-	
-	@Inject(
-		method = "findNewTarget",
-		at = @At("HEAD")
 	)
 	public void findNewTargetHead(CallbackInfo ci)
 	{
@@ -100,8 +110,11 @@ public abstract class MixinDragonHoldingPatternPhase extends AbstractDragonPhase
 		int crystals = this.dragon.getDragonFight() == null ? 0 : this.dragon.getDragonFight().getCrystalsAlive();
 		if (times >= EnderTrigonConfig.COMMON.attacksUntilPerch.get() + crystals)
 		{
-			this.dragon.getPhaseManager().setPhase(EnderTrigonConfig.COMMON.skipLandingPhase.get() ? EnderDragonPhase.LANDING : EnderDragonPhase.LANDING_APPROACH);
+			// Savage stops its add spawns when the dragon enters the landing approach.
+			boolean skipApproach = EnderTrigonConfig.COMMON.skipLandingPhase.get() && !FabricLoader.getInstance().isModLoaded("dragonfight");
 			strafeExtension.setTimesStrafing(0);
+			this.dragon.getPhaseManager().setPhase(skipApproach ? EnderDragonPhase.LANDING : EnderDragonPhase.LANDING_APPROACH);
+			ci.cancel();
 		}
 	}
 	
