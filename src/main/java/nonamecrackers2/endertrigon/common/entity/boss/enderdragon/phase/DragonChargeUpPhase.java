@@ -90,6 +90,13 @@ public class DragonChargeUpPhase extends AbstractDragonSittingPhase
 	}
 	
 	@Override
+	public boolean isSitting()
+	{
+		// Charge-up happens in midair. The vanilla perch damage limit must not force a takeoff here.
+		return false;
+	}
+
+	@Override
 	public void begin()
 	{
 		this.chargeUpTicks = 0;

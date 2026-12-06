@@ -51,25 +51,28 @@ public abstract class MixinDragonStrafePlayerPhase extends AbstractDragonPhaseIn
 
 	@Inject(
 		method = "doServerTick",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/boss/enderdragon/phases/EnderDragonPhaseManager;setPhase(Lnet/minecraft/world/entity/boss/enderdragon/phases/EnderDragonPhase;)V"),
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/boss/enderdragon/phases/EnderDragonPhaseManager;setPhase(Lnet/minecraft/world/entity/boss/enderdragon/phases/EnderDragonPhase;)V", ordinal = 1),
 		cancellable = true
 	)
 	public void doServerTickInvoke(CallbackInfo ci)
 	{
-		if (this.getAttackTarget() != null)
+		LivingEntity target = this.getAttackTarget();
+		if (target == null || !target.isAlive())
+			return;
+
+		var phases = this.dragon.getPhaseManager();
+		int crystals = this.dragon.getDragonFight() == null ? 0 : this.dragon.getDragonFight().getCrystalsAlive();
+		var chargeUp = EnderTrigonDragonPhases.getPhase("ChargeUp").orElse(null);
+		if (chargeUp != null && (crystals == 0 || this.dragon.getRandom().nextInt(crystals) == 0))
 		{
-			int i = this.dragon.getDragonFight() == null ? 0 : this.dragon.getDragonFight().getCrystalsAlive();
-			if (i == 0 || this.dragon.getRandom().nextInt(i) == 0)
-			{
-				this.dragon.getPhaseManager().setPhase(EnderTrigonDragonPhases.getPhase("ChargeUp").orElseThrow(() -> new NullPointerException("ChargeUp dragon phase should be registered!")));
-			}
-			else
-			{
-				this.dragon.getPhaseManager().setPhase(EnderDragonPhase.CHARGING_PLAYER);
-				this.dragon.getPhaseManager().getPhase(EnderDragonPhase.CHARGING_PLAYER).setTarget(this.getAttackTarget().position());
-			}
-			ci.cancel();
+			phases.setPhase(chargeUp);
 		}
+		else
+		{
+			phases.setPhase(EnderDragonPhase.CHARGING_PLAYER);
+			phases.getPhase(EnderDragonPhase.CHARGING_PLAYER).setTarget(target.position());
+		}
+		ci.cancel();
 	}
 	
 	@Accessor
