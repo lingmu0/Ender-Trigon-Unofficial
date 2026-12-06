@@ -8,7 +8,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 MOD = 'ender_trigon_unofficial'
-VERSION = '1.0.3'
+VERSION = '1.0.4'
 PACKAGE = 'nonamecrackers2/endertrigon/'
 
 
