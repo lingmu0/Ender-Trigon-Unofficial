@@ -1,3 +1,8 @@
+# 1.0.4 | Minecraft 26.1.2 Fabric
+
+- Fixed a fight loop where the dragon could keep firing breath and fail to follow up. With the crystals gone, a clear shot starts a targeted strafe that can lead to a custom attack.
+- Fixed airborne charge-up being interrupted by the vanilla perch damage limit when the dragon has low maximum health.
+
 # 1.0.3 | Minecraft 26.1.2 Fabric
 
 - Added the client option `useCustomDragonModel`. Turn it off to render the vanilla adult Ender Dragon.
